@@ -58,3 +58,43 @@ jobs:
             -p no:cacheprovider \
             tests/test_core.py::test_perfect_prediction_metrics \
             tests/test_core.py::test_known_prediction_errors
+
+      - name: Download versioned artifact bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download fd001-artifacts-v1.0.0 \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "fd001-artifacts-v1.0.0.tar.gz" \
+            --dir "$RUNNER_TEMP"
+
+      - name: Verify artifact bundle checksum
+        run: |
+          echo "8eb2911067d750c62271f3284854ee3cf14a69f6b42763130edc238d9a13a9d7  $RUNNER_TEMP/fd001-artifacts-v1.0.0.tar.gz" | sha256sum -c -
+
+      - name: Start complete MLOps platform
+        env:
+          APP_IMAGE: ai-predictive-maintenance:ci
+        run: |
+          ./scripts/start.sh \
+            "$RUNNER_TEMP/fd001-artifacts-v1.0.0.tar.gz"
+
+      - name: Run all 43 integration and core tests
+        env:
+          APP_IMAGE: ai-predictive-maintenance:ci
+        run: |
+          docker compose -f compose.portable.yaml exec -T api \
+            env RUN_API_TESTS=1 \
+            python -m pytest tests/ -v \
+            -p no:cacheprovider \
+            -W error::sklearn.exceptions.InconsistentVersionWarning
+
+      - name: Collect logs on failure
+        if: failure()
+        run: |
+          docker compose -f compose.portable.yaml logs --tail=150
+
+      - name: Cleanup containers
+        if: always()
+        run: |
+          docker compose -f compose.portable.yaml down --remove-orphans
