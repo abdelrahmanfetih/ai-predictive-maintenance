@@ -1,4 +1,5 @@
 FROM python:3.12.12-slim
+LABEL org.opencontainers.image.source="https://github.com/abdelrahmanfetih/ai-predictive-maintenance"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
