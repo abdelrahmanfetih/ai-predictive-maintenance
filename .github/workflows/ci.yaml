@@ -1,0 +1,60 @@
+name: Continuous Integration
+
+on:
+  push:
+    branches: [main]
+
+  pull_request:
+    branches: [main]
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  build-and-test:
+
+    name: Build and Validate
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 30
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Validate Docker Compose
+        run: docker compose -f compose.portable.yaml config -q
+
+      - name: Validate startup script
+        run: bash -n scripts/start.sh
+
+      - name: Build Docker image
+        run: docker build -t ai-predictive-maintenance:ci .
+
+      - name: Check dependency compatibility
+        run: |
+          docker run --rm \
+            ai-predictive-maintenance:ci \
+            python -m pip check
+
+      - name: Validate Python source code
+        run: |
+          docker run --rm \
+            ai-predictive-maintenance:ci \
+            python -m compileall -q src api tests
+
+      - name: Run artifact-independent tests
+        run: |
+          docker run --rm \
+            ai-predictive-maintenance:ci \
+            python -m pytest -v \
+            -p no:cacheprovider \
+            tests/test_core.py::test_perfect_prediction_metrics \
+            tests/test_core.py::test_known_prediction_errors
