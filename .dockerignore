@@ -1,0 +1,13 @@
+**
+!Dockerfile
+!requirements.lock.txt
+!src/
+!src/**
+!api/
+!api/**
+!tests/
+!tests/**
+
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/

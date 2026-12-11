@@ -1,0 +1,58 @@
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Testing and development
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Secrets and environment variables
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dataset
+data/
+
+# Original academic experiments
+notebooks/
+results/
+
+# Model artifacts
+*.pth
+*.pt
+*.pt2
+*.joblib
+*.npz
+*.pkl
+
+# MLflow and persistent storage
+mlruns/
+mlartifacts/
+docker-state/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# Portable MLflow storage
+docker-state-portable/
