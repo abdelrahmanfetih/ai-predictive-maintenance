@@ -44,3 +44,18 @@ jobs:
           print("Repository ID:", claims["repository_id"])
           print("Owner ID:", claims["repository_owner_id"])
           PY
+
+      - name: Login to Azure using OIDC
+        uses: azure/login@v2.4.0
+        with:
+          client-id: fb495ca7-eac1-4bac-b081-feab2a73fc4b
+          tenant-id: 5119c065-76e8-41de-a63b-08c51bc51f30
+          subscription-id: 34aef24f-cedc-4d2d-bd38-467297a4de1e
+
+      - name: Verify Azure VM access
+        run: |
+          az vm get-instance-view \
+            --resource-group rg-ai-predictive-maintenance \
+            --name vm-ai-maintenance \
+            --query "instanceView.statuses[?starts_with(code, 'PowerState/')].displayStatus" \
+            --output tsv
