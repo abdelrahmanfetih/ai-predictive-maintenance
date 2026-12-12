@@ -46,7 +46,7 @@ jobs:
           PY
 
       - name: Login to Azure using OIDC
-        uses: azure/login@v2.4.0
+        uses: azure/login@v3.1.0
         with:
           client-id: fb495ca7-eac1-4bac-b081-feab2a73fc4b
           tenant-id: 5119c065-76e8-41de-a63b-08c51bc51f30
