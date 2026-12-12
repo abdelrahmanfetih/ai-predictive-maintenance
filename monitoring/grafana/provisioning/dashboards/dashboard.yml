@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+  - name: AI Maintenance
+    folder: MLOps
+    type: file
+    editable: false
+    options:
+      path: /etc/grafana/provisioning/dashboards/json

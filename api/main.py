@@ -10,6 +10,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field, FiniteFloat
 
+from api.metrics import setup_monitoring
 from src.predict import predict_rul
 from src.explainability import ExplainabilityService
 from src.preprocessing import RULPreprocessor, RAW_COLUMNS
@@ -54,6 +55,9 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan
 )
+
+
+setup_monitoring(app)
 
 
 SensorRow = Annotated[

@@ -102,3 +102,5 @@ wcwidth==0.9.6
 werkzeug==3.1.9
 yarl==1.25.1
 zipp==4.1.2
+
+prometheus-client==0.26.0
