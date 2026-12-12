@@ -9,6 +9,10 @@ on:
 
   workflow_dispatch:
 
+concurrency:
+  group: ai-maintenance-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
   packages: write
@@ -16,6 +20,9 @@ permissions:
 jobs:
 
   build-and-test:
+
+    outputs:
+      image_ref: ${{ steps.publish.outputs.image_ref }}
 
     name: Build and Validate
 
@@ -101,7 +108,8 @@ jobs:
           docker compose -f compose.portable.yaml down --remove-orphans
 
       - name: Publish tested image to GHCR
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: publish
+        if: success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         env:
           GHCR_TOKEN: ${{ github.token }}
         run: |
@@ -113,9 +121,98 @@ jobs:
           docker tag ai-predictive-maintenance:ci "$IMAGE:$GITHUB_SHA"
           docker tag ai-predictive-maintenance:ci "$IMAGE:main"
 
-          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:$GITHUB_SHA" | tee "$RUNNER_TEMP/ghcr-push.log"
+
+          DIGEST=$(grep -oE 'digest: sha256:[a-f0-9]{64}' "$RUNNER_TEMP/ghcr-push.log" | tail -1 | awk '{print $2}')
+          test -n "$DIGEST"
+
+          echo "image_ref=$IMAGE@$DIGEST" >> "$GITHUB_OUTPUT"
           docker push "$IMAGE:main"
 
           docker logout ghcr.io
 
           echo "Container image published successfully"
+
+
+  deploy-to-azure:
+    name: Deploy to Azure
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' && needs.build-and-test.outputs.image_ref != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Login to Azure
+        uses: azure/login@v3.1.0
+        with:
+          client-id: fb495ca7-eac1-4bac-b081-feab2a73fc4b
+          tenant-id: 5119c065-76e8-41de-a63b-08c51bc51f30
+          subscription-id: 34aef24f-cedc-4d2d-bd38-467297a4de1e
+
+      - name: Check VM status
+        id: vm
+        run: |
+          STATE=$(az vm get-instance-view \
+            -g rg-ai-predictive-maintenance \
+            -n vm-ai-maintenance \
+            --query "instanceView.statuses[?starts_with(code, 'PowerState/')].code | [0]" \
+            -o tsv)
+
+          echo "VM status: $STATE"
+
+          if [ "$STATE" = "PowerState/running" ]; then
+            echo "running=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "running=false" >> "$GITHUB_OUTPUT"
+            echo "Deployment skipped to preserve Azure credits."
+          fi
+
+      - name: Deploy tested image
+        if: steps.vm.outputs.running == 'true'
+        env:
+          IMAGE_REF: ${{ needs.build-and-test.outputs.image_ref }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          NAME="deploy-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          cleanup() {
+            az vm run-command delete \
+              -g rg-ai-predictive-maintenance \
+              --vm-name vm-ai-maintenance \
+              --name "$NAME" --yes -o none || true
+          }
+
+          trap cleanup EXIT
+
+          az vm run-command create \
+            -g rg-ai-predictive-maintenance \
+            --vm-name vm-ai-maintenance \
+            --name "$NAME" \
+            --location polandcentral \
+            --script "$(cat scripts/deploy.sh)" \
+            --parameters "IMAGE_REF=$IMAGE_REF" \
+            --protected-parameters "GHCR_TOKEN=$GHCR_TOKEN" \
+            --async-execution false \
+            --timeout-in-seconds 600 \
+            -o none
+
+          RESULT=$(az vm run-command show \
+            -g rg-ai-predictive-maintenance \
+            --vm-name vm-ai-maintenance \
+            --name "$NAME" \
+            --expand instanceView \
+            --query "instanceView.{state:executionState,exit:exitCode,output:output,error:error}" \
+            -o json)
+
+          echo "$RESULT" | jq .
+          echo "$RESULT" | jq -e '.state == "Succeeded" and .exit == 0'
