@@ -56,3 +56,5 @@ docker-state/
 
 # Portable MLflow storage
 docker-state-portable/
+
+.monitoring.env
