@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   verify-identity:
-    if: github.ref == 'refs/heads/main'
+    if: vars.AZURE_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
@@ -48,9 +48,9 @@ jobs:
       - name: Login to Azure using OIDC
         uses: azure/login@v3.1.0
         with:
-          client-id: fb495ca7-eac1-4bac-b081-feab2a73fc4b
-          tenant-id: 5119c065-76e8-41de-a63b-08c51bc51f30
-          subscription-id: 34aef24f-cedc-4d2d-bd38-467297a4de1e
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       - name: Verify Azure VM access
         run: |

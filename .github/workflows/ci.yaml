@@ -137,7 +137,7 @@ jobs:
   deploy-to-azure:
     name: Deploy to Azure
     needs: build-and-test
-    if: github.ref == 'refs/heads/main' && needs.build-and-test.outputs.image_ref != ''
+    if: vars.AZURE_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' && needs.build-and-test.outputs.image_ref != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -155,9 +155,9 @@ jobs:
       - name: Login to Azure
         uses: azure/login@v3.1.0
         with:
-          client-id: fb495ca7-eac1-4bac-b081-feab2a73fc4b
-          tenant-id: 5119c065-76e8-41de-a63b-08c51bc51f30
-          subscription-id: 34aef24f-cedc-4d2d-bd38-467297a4de1e
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       - name: Check VM status
         id: vm
